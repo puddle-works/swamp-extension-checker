@@ -17,11 +17,11 @@ Your builder will show you where to run it. Each run asks for the values below.
 
 Built by puddleworks-factory from the app spec `swamp-extension-checker`. The
 agreed request and the app spec are in [`spec/`](spec/) in the source repo:
-request `afb8c437-bf4f-4fad-be6b-5204a34921e3`, version 1, hash
-`6e074ac7eedb53b0c5c3051df877f27aba0134075243a04560c2a9624429eb73`.
+request `afb8c437-bf4f-4fad-be6b-5204a34921e3`, version 2, hash
+`8aae9dc473d447519b01efa46807da9be0fa8a40d873625ec20aec5f63989b3b`.
 Out of scope: judging whether a licence is suitable, licence files below the
-root, licence headers and package-manifest fields, and adding or changing a
-licence file.
+root, licence headers and package-manifest fields, adding or changing a
+licence file, and router questions that name no owner/name.
 
 - Extension: `@puddleworks/swamp-extension-checker` in `extensions/models/swamp_extension_checker.ts`
 - Entry point: workflow `@puddleworks/swamp-extension-checker` in
@@ -46,9 +46,10 @@ local repository whose origin is on GitHub, needs `gh` signed in.
 
 The package is also a recipe pack for `@puddleworks/recipes`: the workflow
 `@puddleworks/swamp-extension-checker-licence-recipe` answers "does owner/name
-have a licence?" from the router. It covers only a named GitHub repository,
-because the router runs recipes in its own repo rather than the one the question
-was asked from.
+have a licence?" from the router. It covers only a repository named as
+owner/name, not a github.com URL or "this repository", because the router runs
+recipes in its own repo rather than the one the question was asked from. When
+there is no licence file it answers "No licence file found.".
 
 Test it:
 

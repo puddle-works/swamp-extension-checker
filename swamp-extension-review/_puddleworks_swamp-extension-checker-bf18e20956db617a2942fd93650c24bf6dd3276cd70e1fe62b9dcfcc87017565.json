@@ -1,0 +1,82 @@
+{
+  "extension": "@puddleworks/swamp-extension-checker",
+  "version": "2026.11.28.1",
+  "reviewedAt": "2026-11-28T15:41:15Z",
+  "dimensions": [
+    {
+      "id": "credentials-secrets",
+      "verdict": "pass",
+      "note": "No settings, secrets or vault fields (GlobalArgsSchema is empty). GitHub reads use the environment's gh sign-in, which the spec assumes; nothing from it is stored or logged."
+    },
+    {
+      "id": "logging-quality",
+      "verdict": "pass",
+      "note": "run logs info on entry and with the answer, using structured placeholders; a failed SPDX lookup or missing git is a warning with {repository} and {error}. No secrets logged; covered by the three logging tests."
+    },
+    {
+      "id": "error-handling",
+      "verdict": "pass",
+      "note": "run completes before writeResource, so a failure writes nothing. Non-404 gh failures throw with stderr; unknown repository, bad repo value and missing path throw naming the value; the SPDX try/catch is narrow and logged. Live: acme-nonexistent-zz/x and acme/.. both error. Minor: gh missing from PATH or bad JSON surfaces Deno's raw error."
+    },
+    {
+      "id": "testing-completeness",
+      "verdict": "pass",
+      "note": "make test: 41 passed. Every AC has tests (spec/acceptance.json); the new answer text is checked locally, on GitHub, for an empty repository and against the recipe's empty. gh and git are faked. Untested: ssh:// and git@ forms of the repo argument, the non-array listing branch, symlinked licence files. deno lint (unused GlobalArgsSchema import) and deno fmt flag the test file; swamp extension fmt --check on the manifest passes."
+    },
+    {
+      "id": "idempotency-resilience",
+      "verdict": "pass",
+      "note": "Read-only: no create or delete. Each run writes a new version of one result resource; interruption leaves nothing partial."
+    },
+    {
+      "id": "api-contracts",
+      "verdict": "pass",
+      "note": "GET only, via gh api (root contents, license, repo); 404 handled, non-array listing refused. Live run of run() against real gh gave correct answers for repositories with LICENSE, LICENSE.md, COPYING, none, and missing. Edges unchanged by this diff: the contents API lists at most 1000 root entries, and a symlinked licence file is not counted. The spec's constraint to read through @swamp/git and @webframp/github is not met (direct gh and git subprocesses); a scope matter reported to the builder."
+    },
+    {
+      "id": "resource-management",
+      "verdict": "pass",
+      "note": "Deno.Command output() collects both pipes; readDir iterators run to completion; no temp files or cloud resources. Tests remove temp directories in finally."
+    },
+    {
+      "id": "published-surface-hygiene",
+      "verdict": "pass",
+      "note": "Checked manifest, README, LICENSE, model and both workflows: no IPs, internal hosts, account IDs or personal details; fixtures use acme/tool and public puddle-works repositories. README states spec version 2, its hash, the narrower router scope and the new answer."
+    },
+    {
+      "id": "schema-strictness",
+      "verdict": "pass",
+      "note": "Plain z.object schemas, no passthrough. Mechanical checks: the single writeResource(\"result\",\"result\",{args,items,ranAt}) matches ResultSchema; every Licence return sets all seven fields with real values."
+    },
+    {
+      "id": "lifetime-gc",
+      "verdict": "pass",
+      "note": "result has lifetime infinite and garbageCollection 20."
+    },
+    {
+      "id": "crud-completeness",
+      "verdict": "na",
+      "note": "Read-only check with one run method; no CRUD lifecycle."
+    },
+    {
+      "id": "preflight-checks",
+      "verdict": "na",
+      "note": "No mutating method."
+    },
+    {
+      "id": "instance-names",
+      "verdict": "pass",
+      "note": "One spec, one method, fixed instance name result; no collisions."
+    },
+    {
+      "id": "data-access",
+      "verdict": "na",
+      "note": "No method reads stored state back."
+    },
+    {
+      "id": "version-upgrades",
+      "verdict": "pass",
+      "note": "Model and manifest are both 2026.11.28.1, with a no-op upgrades entry to that version after 2026.11.11.1; global arguments and result schema are unchanged."
+    }
+  ]
+}

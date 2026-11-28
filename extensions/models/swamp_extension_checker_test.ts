@@ -119,7 +119,7 @@ async function check(args: Partial<RunArgs>): Promise<Licence> {
   return items[0];
 }
 
-Deno.test("AC1: a LICENSE at the root of the local repository is a yes that names it", async () => {
+Deno.test("a LICENSE at the root of the local repository is a yes that names it", async () => {
   using _io = fakeIo();
   await withRepo(["LICENSE", "README.md"], async (root) => {
     const r = await check({ path: root });
@@ -132,14 +132,14 @@ Deno.test("AC1: a LICENSE at the root of the local repository is a yes that name
   });
 });
 
-Deno.test("AC2: no licence file at the root of the local repository is a no", async () => {
+Deno.test("no licence file at the root of the local repository gets the same answer", async () => {
   using _io = fakeIo();
   await withRepo(["README.md"], async (root) => {
     const r = await check({ path: root });
     assertEquals(r.found, false);
     assertEquals(r.inGitRepository, true);
     assertEquals(r.file, null);
-    assertEquals(r.answer, "No: there is no licence file at the root.");
+    assertEquals(r.answer, "No licence file found.");
   });
 });
 
@@ -225,12 +225,12 @@ Deno.test("AC4: puddle-works/swamp-for-everything, named, is answered from GitHu
     spdx: null,
     checked: "github",
     repository: "puddle-works/swamp-for-everything",
-    answer: "No: there is no licence file at the root.",
+    answer: "No licence file found.",
   });
   assert(fake.calls.every((c) => c.startsWith("repos/puddle-works/swamp-for-everything")));
 });
 
-Deno.test("AC4: a named GitHub repository with a licence gets GitHub's SPDX name", async () => {
+Deno.test("AC1: a named GitHub repository with LICENSE is a yes that names it, with GitHub's SPDX name", async () => {
   using _io = fakeIo({
     "repos/acme/tool/contents/": [
       { name: "LICENSE", type: "file" },
@@ -248,13 +248,32 @@ Deno.test("AC4: a named GitHub repository with a licence gets GitHub's SPDX name
   ]);
 });
 
-Deno.test("AC4: a github.com URL names the same repository", async () => {
+Deno.test("AC2: a named GitHub repository with no licence file is answered with the recipe's empty text", async () => {
+  using _io = fakeIo({ "repos/acme/tool/contents/": [{ name: "README.md", type: "file" }] });
+  const r = await check({ repo: "acme/tool" });
+  assertEquals([r.found, r.file], [false, null]);
+  assertEquals(r.answer, "No licence file found.");
+  assertEquals(r.answer, (await recipe()).empty);
+});
+
+Deno.test("AC3: on GitHub, LICENSE.md, licence.txt and COPYING count and are named", async () => {
+  for (const name of ["LICENSE.md", "licence.txt", "COPYING"]) {
+    using _io = fakeIo({
+      "repos/acme/tool/contents/": [{ name, type: "file" }],
+      "repos/acme/tool/license": { path: name, license: { spdx_id: "NOASSERTION" } },
+    });
+    const r = await check({ repo: "acme/tool" });
+    assertEquals([r.found, r.file, r.answer], [true, name, `Yes: ${name}.`], name);
+  }
+});
+
+Deno.test("a github.com URL names the same repository", async () => {
   using fake = fakeIo({ "repos/acme/tool/contents/": [] });
   const r = await check({ repo: "https://github.com/acme/tool.git" });
   assertEquals([r.repository, r.found, r.answer], [
     "acme/tool",
     false,
-    "No: there is no licence file at the root.",
+    "No licence file found.",
   ]);
   assert(fake.calls.includes("repos/acme/tool/contents/"));
 });
@@ -271,15 +290,15 @@ Deno.test("AC4: GitHub's NOASSERTION is no SPDX name, and a licence directory do
   assertEquals([r.file, r.spdx, r.answer], ["COPYING.txt", null, "Yes: COPYING.txt."]);
 });
 
-Deno.test("AC4: a repository GitHub cannot find is an error, not a no", async () => {
+Deno.test("a repository GitHub cannot find is an error, not a no", async () => {
   using _io = fakeIo({});
   await assertRejects(() => check({ repo: "acme/missing" }), Error, "acme/missing");
 });
 
-Deno.test("AC4: an empty GitHub repository, whose root GitHub answers 404 for, is a no", async () => {
+Deno.test("an empty GitHub repository, whose root GitHub answers 404 for, is a no", async () => {
   using _io = fakeIo({ "repos/acme/empty": { full_name: "acme/empty" } });
   const r = await check({ repo: "acme/empty" });
-  assertEquals([r.found, r.file, r.answer], [false, null, "No: there is no licence file at the root."]);
+  assertEquals([r.found, r.file, r.answer], [false, null, "No licence file found."]);
 });
 
 Deno.test("a repo that is neither owner/name nor a github.com URL is refused", async () => {
@@ -288,7 +307,7 @@ Deno.test("a repo that is neither owner/name nor a github.com URL is refused", a
   assertEquals(fake.calls, []);
 });
 
-Deno.test("AC5: outside any git repository it says so and asks GitHub nothing", async () => {
+Deno.test("outside any git repository it says so and asks GitHub nothing", async () => {
   using fake = fakeIo();
   const dir = await Deno.makeTempDir();
   try {
@@ -307,7 +326,7 @@ Deno.test("a path that does not exist is an error", async () => {
   await assertRejects(() => check({ path: "/no/such/dir/at/all" }), Error, "/no/such/dir/at/all");
 });
 
-Deno.test("AC6: a local check changes nothing in the repository", async () => {
+Deno.test("a local check changes nothing in the repository", async () => {
   using fake = fakeIo();
   await withRepo(["LICENSE", "src/a.ts"], async (root) => {
     const before = await listTree(root);
@@ -388,11 +407,12 @@ Deno.test("the recipe's answer when there is nothing to show is the agreed spec'
   assertEquals((await recipe()).empty, "No licence file found.");
 });
 
-Deno.test("the recipe matches the spec's named-repository phrasings and no others", async () => {
+Deno.test("AC5: the recipe matches the spec's named-repository phrasings and no others", async () => {
   const pattern = new RegExp((await recipe()).pattern as string, "i");
   for (
     const phrase of [
       "does puddle-works/swamp-for-everything have a licence?",
+      "does puddle-works/puddleworks-capture have a license file?",
       "Does puddle-works/swamp-for-everything have a LICENSE file?",
       "does acme/tool have a license",
     ]
@@ -401,7 +421,14 @@ Deno.test("the recipe matches the spec's named-repository phrasings and no other
     assert(m, phrase);
     assert(/^[\w.-]+\/[\w.-]+$/.test(m[1]), phrase);
   }
-  for (const phrase of ["does acme/tool have a licence and a readme?", "add a licence to acme/tool"]) {
+  for (
+    const phrase of [
+      "does acme/tool have a licence and a readme?",
+      "add a licence to acme/tool",
+      "Does this repository have a LICENSE file?",
+      "does https://github.com/acme/tool have a licence?",
+    ]
+  ) {
     assertEquals(pattern.test(phrase), false, phrase);
   }
 });

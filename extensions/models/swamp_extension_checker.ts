@@ -10,6 +10,7 @@
  * - Licence files below the root, licence headers in source files and package-manifest licence fields
  * - Adding or changing a licence file
  * - The old Jev router registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything): puddlerouter's recipes now play that role
+ * - Questions that name no owner/name, such as "Does this repository have a LICENSE file?" or a github.com URL; the recipe does not check the current directory's git repository
  *
  * Reads only: `git` for a local repository's origin, and `gh api` for a GitHub
  * repository's root listing and licence.
@@ -121,6 +122,9 @@ const QUIET: Logger = { info() {}, warning() {} };
 /** A root file named LICENSE, LICENCE or COPYING, any case, with or without .md, .txt or .rst. */
 const LICENCE_FILE = /^(?:licen[cs]e|copying)(?:\.(?:md|txt|rst))?$/i;
 
+/** The answer when the root has no licence file: the recipe's `empty` text too. */
+const NO_LICENCE = "No licence file found.";
+
 const OWNER_NAME = /^([A-Za-z0-9-]+)\/([\w.-]+?)(?:\.git)?$/;
 const GITHUB_URL =
   /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([A-Za-z0-9-]+)\/([\w.-]+?)(?:\.git)?\/?(?:[?#].*)?$/;
@@ -151,7 +155,7 @@ async function githubLicence(
 }
 
 function answer(file: string | null, spdx: string | null): string {
-  if (!file) return "No: there is no licence file at the root.";
+  if (!file) return NO_LICENCE;
   return spdx ? `Yes: ${file} (${spdx}).` : `Yes: ${file}.`;
 }
 
@@ -321,7 +325,7 @@ interface MethodContext {
 /** The `@puddleworks/swamp-extension-checker` model: one `run` method that writes one result. */
 export const model = {
   type: "@puddleworks/swamp-extension-checker",
-  version: "2026.11.11.1",
+  version: "2026.11.28.1",
   globalArguments: GlobalArgsSchema,
   // Moves existing instances' typeVersion along; the settings are unchanged.
   upgrades: [
@@ -329,6 +333,12 @@ export const model = {
       toVersion: "2026.11.11.1",
       description:
         'The licence recipe answers "No licence file found." when there is nothing to show; no settings changed',
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+    {
+      toVersion: "2026.11.28.1",
+      description:
+        'A repository with no licence file is answered "No licence file found."; no settings changed',
       upgradeAttributes: (old: Record<string, unknown>) => old,
     },
   ],

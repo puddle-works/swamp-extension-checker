@@ -1,0 +1,104 @@
+{
+  "format": "puddleworks.dev/outcome-spec/v1",
+  "request": {
+    "id": "afb8c437-bf4f-4fad-be6b-5204a34921e3",
+    "title": "Deterministic check: Does this repository have a LICENSE file?",
+    "initialDescription": "Callers ask Jev (TypeSafe's System One model) this question through the Jev router, and Jev thinks it could be answered exactly by code. Build a deterministic swamp check for it and add it to the router's registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything).\n\nQuestion type: noul\nInstructions: Does this repository have a LICENSE file?\nCriteria: null\n\nExample state:\nThe repository https://github.com/puddle-works/swamp-for-everything is a place to test different ways of using Swamp. Its README has a short table listing each spike and what it tests.",
+    "currentProcess": "Answered by Jev (an LLM) via the Jev router. Jev rated it 0.82 likely to be answerable by code.",
+    "url": "http://127.0.0.1:3002/requests/afb8c437-bf4f-4fad-be6b-5204a34921e3"
+  },
+  "specification": {
+    "version": 2,
+    "problemStatement": "People ask \"Does this repository have a LICENSE file?\" and today an LLM (Jev) answers it, although Jev itself rated it 0.82 likely to be answerable exactly by code. The answer is a fact about the repository, so it should come from a deterministic check, not a model.",
+    "desiredOutcome": "A recipe in @puddleworks/recipes answers \"does owner/name have a licence?\" without calling the model. For the GitHub repository named in the question as owner/name, it says yes or no, gives the path of the licence file it found (LICENSE, LICENSE.md, LICENSE.txt, COPYING and the like, at the repository root) and, when GitHub recognises it, the licence's name (for example MIT).",
+    "scope": {
+      "in": [
+        "The question \"does owner/name have a licence?\" and the variants the recipe's pattern accepts: licence or license, \"a\" or \"an\", with or without \"file\", ending in ?, . or ! or nothing",
+        "The repository named in the question as owner/name",
+        "With a named GitHub repository: its default branch on GitHub, via @webframp/github",
+        "Licence files at the repository root whose name, ignoring case, is LICENSE, LICENCE or COPYING, with or without an extension (.md, .txt, .rst)",
+        "The licence's SPDX name when GitHub reports one",
+        "The recipe in @puddleworks/recipes, with its examples, piece and whenEmpty answer, and a test for each acceptance criterion"
+      ],
+      "out": [
+        "Judging whether the licence is suitable, valid or compatible with dependencies",
+        "Licence files below the root, licence headers in source files and package-manifest licence fields",
+        "Adding or changing a licence file",
+        "The old Jev router registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything): puddlerouter's recipes now play that role",
+        "Questions that name no owner/name, such as \"Does this repository have a LICENSE file?\" or a github.com URL; the recipe does not check the current directory's git repository"
+      ]
+    },
+    "constraints": [
+      "Answered without calling any model",
+      "Read-only: nothing is written to the repository or to GitHub",
+      "Reads through @swamp/git and @webframp/github where they have the method; anything they lack is added as a small method, not a shell wrapper"
+    ],
+    "assumptions": [
+      "puddlerouter with @puddleworks/recipes has replaced the Jev router's registry as the home for deterministic checks, so the check is built as a recipe rather than a registry.ts entry",
+      "For a named repository, gh is signed in, as @webframp/github needs"
+    ],
+    "acceptanceCriteria": [
+      {
+        "id": "AC1",
+        "text": "Asked \"does owner/name have a licence?\" about a GitHub repository with LICENSE at the root of its default branch, the answer is yes and names LICENSE"
+      },
+      {
+        "id": "AC2",
+        "text": "Asked about a GitHub repository with no licence file at the root of its default branch, the answer is \"No licence file found.\""
+      },
+      {
+        "id": "AC3",
+        "text": "A root file named LICENSE.md, licence.txt or COPYING counts as a licence file and is named in the answer"
+      },
+      {
+        "id": "AC4",
+        "text": "Asked about puddle-works/swamp-for-everything by name, the answer comes from GitHub and gives the licence's SPDX name when GitHub reports one"
+      },
+      {
+        "id": "AC5",
+        "text": "A question that names no owner/name, such as \"Does this repository have a LICENSE file?\", does not match the recipe, so the recipe neither answers it nor checks the current directory"
+      },
+      {
+        "id": "AC6",
+        "text": "The recipe answers without calling the model and changes nothing"
+      }
+    ],
+    "changeSummary": "Recorded after it was built, on 2026-11-11: the spec now says what swamp-extension-checker's recipe does. It needs an owner/name, and it answers \"No licence file found.\" when there is nothing to show.",
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "does puddle-works/swamp-for-everything have a licence?",
+          "answer": "Yes or no for that repository's default branch on GitHub, with the file's path and the licence's SPDX name when GitHub reports one."
+        },
+        {
+          "phrase": "does puddle-works/puddleworks-capture have a license file?",
+          "answer": "Yes or no, from GitHub's default branch, with the file path and SPDX name."
+        }
+      ],
+      "pieces": [
+        {
+          "name": "repo",
+          "shape": "repo"
+        }
+      ],
+      "whenEmpty": "No licence file found."
+    }
+  },
+  "agreement": {
+    "agreedBy": {
+      "name": "Mark Ellens",
+      "email": ""
+    },
+    "agreedAt": "2026-11-11T13:29:17.268Z",
+    "specHash": "8aae9dc473d447519b01efa46807da9be0fa8a40d873625ec20aec5f63989b3b"
+  },
+  "participants": [
+    {
+      "name": "Mark Ellens",
+      "email": "",
+      "role": "outcome_owner"
+    }
+  ],
+  "openQuestions": [],
+  "exportedAt": "2026-11-11T13:29:17.268Z"
+}
