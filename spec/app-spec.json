@@ -26,18 +26,32 @@
       "Judging whether the licence is suitable, valid or compatible with dependencies",
       "Licence files below the root, licence headers in source files and package-manifest licence fields",
       "Adding or changing a licence file",
-      "The old Jev router registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything): puddlerouter's recipes now play that role"
+      "The old Jev router registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything): puddlerouter's recipes now play that role",
+      "Questions that name no owner/name, such as \"Does this repository have a LICENSE file?\" or a github.com URL; the recipe does not check the current directory's git repository"
     ],
     "settings": [],
     "recordedBy": "user@example.com",
-    "recordedAt": "2026-10-29T23:31:55.371Z"
+    "recordedAt": "2026-10-29T23:31:55.371Z",
+    "recipe": {
+      "examples": [
+        {
+          "phrase": "does puddle-works/swamp-for-everything have a licence?",
+          "answer": "Yes or no for that repository's default branch on GitHub, with the file's path and the licence's SPDX name when GitHub reports one."
+        },
+        {
+          "phrase": "does puddle-works/puddleworks-capture have a license file?",
+          "answer": "Yes or no, from GitHub's default branch, with the file path and SPDX name."
+        }
+      ],
+      "whenEmpty": "No licence file found."
+    }
   },
   "delivery": {
     "method": "workflow_form"
   },
   "source": {
     "url": "http://127.0.0.1:3002/requests/afb8c437-bf4f-4fad-be6b-5204a34921e3",
-    "version": 1,
-    "specHash": "6e074ac7eedb53b0c5c3051df877f27aba0134075243a04560c2a9624429eb73"
+    "version": 2,
+    "specHash": "8aae9dc473d447519b01efa46807da9be0fa8a40d873625ec20aec5f63989b3b"
   }
 }
