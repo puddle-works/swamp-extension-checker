@@ -78,7 +78,7 @@ It holds one puddle: one extension with one bounded purpose.
 Deterministic check: Does this repository have a LICENSE file?. Built by puddleworks-factory from the app spec `swamp-extension-checker`;
 the specification below was agreed before it was handed over.
 
-Spec: [where it was agreed](http://127.0.0.1:3002/requests/afb8c437-bf4f-4fad-be6b-5204a34921e3), version 1, hash `6e074ac7eedb53b0c5c3051df877f27aba0134075243a04560c2a9624429eb73`.
+Spec: [where it was agreed](http://127.0.0.1:3002/requests/afb8c437-bf4f-4fad-be6b-5204a34921e3), version 2, hash `8aae9dc473d447519b01efa46807da9be0fa8a40d873625ec20aec5f63989b3b`.
 
 ## Bounded purpose
 
@@ -103,6 +103,7 @@ One record: whether the repository has a licence file at its root, the file's pa
 - Licence files below the root, licence headers in source files and package-manifest licence fields
 - Adding or changing a licence file
 - The old Jev router registry (spikes/branch-protection-api/api/registry.ts in puddle-works/swamp-for-everything): puddlerouter's recipes now play that role
+- Questions that name no owner/name, such as "Does this repository have a LICENSE file?" or a github.com URL; the recipe does not check the current directory's git repository
 
 Anything on this list, or anything beyond the purpose above, needs a new
 spec. Do not add it here, and do not add permissions or secrets the
