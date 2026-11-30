@@ -1,0 +1,7 @@
+{
+  "database": "dolt",
+  "backend": "dolt",
+  "dolt_mode": "embedded",
+  "dolt_database": "swamp_extension_checker",
+  "project_id": "8b343ced-9bec-4edd-899d-2956dc9c3b12"
+}
