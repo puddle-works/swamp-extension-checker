@@ -124,3 +124,5 @@ settings above do not name.
    `.github/workflows/ci.yml` if the repo has one.
 4. `deno check` and `deno test` must pass before review.
 <!-- END puddleworks-factory app section -->
+
+File bugs and follow-ups as GitHub issues in this repo; don't run bd.
