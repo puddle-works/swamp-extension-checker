@@ -13,7 +13,7 @@
  * - Questions that name no owner/name, such as "Does this repository have a LICENSE file?" or a github.com URL; the recipe does not check the current directory's git repository
  *
  * Reads only: `git` for a local repository's origin, and `gh api` for a GitHub
- * repository's root listing and licence.
+ * repository's default branch, root tree, linked licence files and licence.
  *
  * @module
  */
@@ -73,8 +73,9 @@ export type Result = z.infer<typeof ResultSchema>;
 /**
  * The two outside reads, swapped out by the tests. Both only read.
  * `github` returns the parsed JSON of a GitHub REST API path, or null when
- * GitHub answers 404; `originUrl` returns the local repository's `origin`
- * URL, or null when it has none.
+ * GitHub answers 404, or 409 as it does for an empty repository's tree;
+ * `originUrl` returns the local repository's `origin` URL, or null when it
+ * has none.
  */
 export const io = {
   async github(path: string): Promise<unknown> {
@@ -89,7 +90,7 @@ export const io = {
     const text = new TextDecoder().decode(out.stdout);
     if (out.success) return JSON.parse(text);
     if (
-      /"status":\s*"404"|HTTP 404/.test(
+      /"status":\s*"40[49]"|HTTP 40[49]/.test(
         text + new TextDecoder().decode(out.stderr),
       )
     ) {
@@ -180,21 +181,45 @@ async function gitRoot(dir: string): Promise<string | null> {
   }
 }
 
-async function checkGithub(repo: string): Promise<Licence> {
-  let listing = await io.github(`repos/${repo}/contents/`);
-  if (listing === null) {
-    // GitHub answers 404 for the root of an empty repository too.
-    if (await io.github(`repos/${repo}`) === null) {
-      throw new Error(`GitHub has no repository ${repo} that gh can see`);
-    }
-    listing = [];
+async function checkGithub(repo: string, log: Logger): Promise<Licence> {
+  const meta = await io.github(`repos/${repo}`) as
+    | { default_branch?: unknown }
+    | null;
+  if (meta === null) {
+    throw new Error(`GitHub has no repository ${repo} that gh can see`);
   }
-  if (!Array.isArray(listing)) {
+  const branch = meta.default_branch;
+  if (typeof branch !== "string" || branch === "") {
+    throw new Error(`GitHub gave no default branch for ${repo}`);
+  }
+  // The root tree lists every root entry; the contents listing stops at 1000
+  // (#11). GitHub answers 404 or 409 for an empty repository's tree.
+  const root = await io.github(
+    `repos/${repo}/git/trees/${encodeURIComponent(branch)}`,
+  ) as { tree?: unknown; truncated?: boolean } | null ?? { tree: [] };
+  if (!Array.isArray(root.tree)) {
     throw new Error(`GitHub could not show the root of ${repo}`);
   }
-  const names = (listing as Array<{ name?: string; type?: string }>)
-    .filter((e) => e.type === "file" && typeof e.name === "string")
-    .map((e) => e.name as string);
+  if (root.truncated) {
+    log.warning(
+      "GitHub cut short the root listing of {repository} on {branch}",
+      { repository: repo, branch },
+    );
+  }
+  const names: string[] = [];
+  for (const e of root.tree as Array<{ path?: unknown; mode?: unknown }>) {
+    if (typeof e.path !== "string" || !LICENCE_FILE.test(e.path)) continue;
+    if (e.mode === "100644" || e.mode === "100755") names.push(e.path);
+    else if (e.mode === "120000") {
+      // GitHub answers with the file a link leads to only when it is a file in
+      // the repository; a link to a folder, to nothing or out of the
+      // repository comes back as the link itself (#10).
+      const target = await io.github(
+        `repos/${repo}/contents/${e.path}?ref=${encodeURIComponent(branch)}`,
+      ) as { type?: unknown } | null;
+      if (target?.type === "file") names.push(e.path);
+    }
+  }
   const licence = names.some((n) => LICENCE_FILE.test(n))
     ? await githubLicence(repo)
     : null;
@@ -209,6 +234,22 @@ async function checkGithub(repo: string): Promise<Licence> {
     repository: repo,
     answer: answer(file, spdx),
   };
+}
+
+/**
+ * Whether the link `name` at `root` leads to a file inside `root` (#10). A
+ * link to a folder, to nothing or out of the repository is not followed.
+ */
+async function linksToFileIn(root: string, name: string): Promise<boolean> {
+  let target: string;
+  try {
+    target = await Deno.realPath(`${root}/${name}`);
+  } catch (e) {
+    if (e instanceof Deno.errors.NotFound) return false;
+    throw e;
+  }
+  if (!target.startsWith(`${root}/`)) return false;
+  return (await Deno.stat(target)).isFile;
 }
 
 async function checkLocal(path: string, log: Logger): Promise<Licence> {
@@ -235,7 +276,10 @@ async function checkLocal(path: string, log: Logger): Promise<Licence> {
   }
   const names: string[] = [];
   for await (const e of Deno.readDir(root)) {
-    if (e.isFile && LICENCE_FILE.test(e.name)) names.push(e.name);
+    if (!LICENCE_FILE.test(e.name)) continue;
+    if (e.isFile || (e.isSymlink && await linksToFileIn(root, e.name))) {
+      names.push(e.name);
+    }
   }
   const file = pickFile(names, null);
   let spdx: string | null = null;
@@ -297,7 +341,7 @@ export async function run(
       where: "github",
       repository: repo,
     });
-    found = await checkGithub(repo);
+    found = await checkGithub(repo, log);
   } else {
     log.info("Checking {repository} on {where}", {
       where: "local",

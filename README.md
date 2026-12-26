@@ -44,6 +44,23 @@ swamp workflow run @puddleworks/swamp-extension-checker --input repo=owner/name
 A local check needs `git` on the `PATH`. A GitHub check, and the SPDX name for a
 local repository whose origin is on GitHub, needs `gh` signed in.
 
+### What counts as a licence file
+
+A file at the root named LICENSE, LICENCE or COPYING, in any case, with or
+without `.md`, `.txt` or `.rst`. A folder with one of those names does not
+count.
+
+- **A link counts when it leads to a file inside the repository.** For example,
+  `LICENSE -> docs/LICENSE.txt` is a yes that names `LICENSE`. A link to a
+  folder, a link to nothing, and a link that leads out of the repository are
+  not followed and do not count, on GitHub and locally.
+- **On GitHub, the check reads the whole root.** It asks for the default
+  branch's root tree, which has no 1000-entry limit. If GitHub still cuts the
+  listing short, the run logs a warning that names the repository and branch.
+
+The reasons are in
+[ADR 0001](docs/adr/0001-read-the-root-tree-and-follow-links-inside-the-repo.md).
+
 The package is also a recipe pack for `@puddleworks/recipes`: the workflow
 `@puddleworks/swamp-extension-checker-licence-recipe` answers "does owner/name
 have a licence?" from the router. It covers only a repository named as
