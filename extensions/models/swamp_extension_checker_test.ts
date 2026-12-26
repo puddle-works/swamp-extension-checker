@@ -759,6 +759,28 @@ Deno.test("#10: a local link into .git is not a licence file", async () => {
   });
 });
 
+Deno.test("R1: a GitHub repository with no default branch, or an empty one, is an error", async () => {
+  for (const meta of [{}, { default_branch: "" }]) {
+    using fake = fakeIo({ "repos/acme/tool": meta });
+    await assertRejects(
+      () => check({ repo: "acme/tool" }),
+      Error,
+      "GitHub gave no default branch for acme/tool",
+    );
+    assertEquals(fake.calls, ["repos/acme/tool"], JSON.stringify(meta));
+  }
+});
+
+Deno.test("R2: in a worktree, a LICENSE that links to its .git file is not a licence file", async () => {
+  using _io = fakeIo();
+  await withRepo(["README.md"], async (root) => {
+    assert((await Deno.lstat(`${root}/.git`)).isFile);
+    await Deno.symlink(".git", `${root}/LICENSE`);
+    const r = await check({ path: root });
+    assertEquals([r.found, r.file], [false, null]);
+  }, true);
+});
+
 Deno.test("every test spec/acceptance.json names is a test of this extension", async () => {
   const acceptance = JSON.parse(
     await Deno.readTextFile(

@@ -261,7 +261,10 @@ async function linksToFileIn(root: string, name: string): Promise<boolean> {
     throw e;
   }
   if (!target.startsWith(`${root}/`)) return false;
-  if (target.startsWith(`${root}/.git/`)) return false;
+  // A worktree's .git is a file, so a link to it would otherwise count.
+  if (target === `${root}/.git` || target.startsWith(`${root}/.git/`)) {
+    return false;
+  }
   return (await Deno.stat(target)).isFile;
 }
 
