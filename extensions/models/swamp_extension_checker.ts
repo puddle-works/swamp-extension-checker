@@ -232,23 +232,36 @@ async function checkGithub(repo: string, log: Logger): Promise<Licence> {
     spdx,
     checked: "github",
     repository: repo,
-    answer: answer(file, spdx),
+    // A cut-short listing cannot show there is no licence file (#11).
+    answer: !file && root.truncated
+      ? `No licence file in the part of the root GitHub listed: it cut the listing of ${repo} on ${branch} short.`
+      : answer(file, spdx),
   };
 }
 
 /**
- * Whether the link `name` at `root` leads to a file inside `root` (#10). A
- * link to a folder, to nothing or out of the repository is not followed.
+ * Whether the link `name` at `root` leads to a file inside `root`, outside
+ * `.git` (#10). A link to a folder, to nothing, out of the repository or into
+ * `.git` does not count, and nor does one that cannot be followed: a loop, a
+ * path through a file, or a folder it may not read.
  */
 async function linksToFileIn(root: string, name: string): Promise<boolean> {
   let target: string;
   try {
     target = await Deno.realPath(`${root}/${name}`);
   } catch (e) {
-    if (e instanceof Deno.errors.NotFound) return false;
+    if (
+      e instanceof Deno.errors.NotFound ||
+      e instanceof Deno.errors.FilesystemLoop ||
+      e instanceof Deno.errors.NotADirectory ||
+      e instanceof Deno.errors.PermissionDenied
+    ) {
+      return false;
+    }
     throw e;
   }
   if (!target.startsWith(`${root}/`)) return false;
+  if (target.startsWith(`${root}/.git/`)) return false;
   return (await Deno.stat(target)).isFile;
 }
 

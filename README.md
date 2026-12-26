@@ -52,11 +52,15 @@ count.
 
 - **A link counts when it leads to a file inside the repository.** For example,
   `LICENSE -> docs/LICENSE.txt` is a yes that names `LICENSE`. A link to a
-  folder, a link to nothing, and a link that leads out of the repository are
-  not followed and do not count, on GitHub and locally.
+  folder, to nothing, out of the repository or into `.git` does not count, on
+  GitHub and locally. Nor does a local link that cannot be followed, such as a
+  loop or one through a folder it may not read; a real licence file next to it
+  still answers.
 - **On GitHub, the check reads the whole root.** It asks for the default
   branch's root tree, which has no 1000-entry limit. If GitHub still cuts the
   listing short, the run logs a warning that names the repository and branch.
+  When no licence file is in the part it listed, the answer says the listing was
+  cut short instead of "No licence file found.".
 
 The reasons are in
 [ADR 0001](docs/adr/0001-read-the-root-tree-and-follow-links-inside-the-repo.md).

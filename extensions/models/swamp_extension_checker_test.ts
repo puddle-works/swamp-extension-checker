@@ -530,19 +530,29 @@ Deno.test("the manifest labels it a read-only recipe pack", async () => {
  */
 function githubRoot(
   repo: string,
-  entries: Array<{ name: string; type: "file" | "dir" | "symlink" }>,
+  entries: Array<
+    { name: string; type: "file" | "dir" | "symlink" | "executable" }
+  >,
   truncated = false,
+  branch = "main",
 ): Record<string, unknown> {
   const tree = entries.map(({ name, type }) =>
     type === "dir" ? { path: name, mode: "040000", type: "tree" } : {
       path: name,
-      mode: type === "symlink" ? "120000" : "100644",
+      mode: type === "symlink"
+        ? "120000"
+        : type === "executable"
+        ? "100755"
+        : "100644",
       type: "blob",
     }
   );
   return {
-    [`repos/${repo}`]: { full_name: repo, default_branch: "main" },
-    [`repos/${repo}/git/trees/main`]: { tree, truncated },
+    [`repos/${repo}`]: { full_name: repo, default_branch: branch },
+    [`repos/${repo}/git/trees/${encodeURIComponent(branch)}`]: {
+      tree,
+      truncated,
+    },
   };
 }
 
@@ -649,10 +659,124 @@ Deno.test("#11: a root listing GitHub cuts short is logged as a warning", async 
     SETTINGS,
     logger,
   );
-  assertEquals(items[0].answer, "No licence file found.");
+  // Not the confident "No licence file found.": the rest of the root is unread.
+  assertEquals([items[0].found, items[0].file], [false, null]);
+  assertEquals(
+    items[0].answer,
+    "No licence file in the part of the root GitHub listed: it cut the listing of acme/huge on main short.",
+  );
   const warn = lines.filter((l) => l.level === "warning");
   assertEquals(warn.length, 1);
   assertEquals(warn[0].props, { repository: "acme/huge", branch: "main" });
+});
+
+Deno.test("#11: a licence file in a root listing GitHub cuts short is still a yes", async () => {
+  using _io = fakeIo(
+    githubRoot("acme/huge", [{ name: "COPYING", type: "file" }], true),
+  );
+  const r = await check({ repo: "acme/huge" });
+  assertEquals([r.found, r.file, r.answer], [true, "COPYING", "Yes: COPYING."]);
+});
+
+Deno.test("#11: a default branch with a slash is asked for by its encoded name", async () => {
+  using fake = fakeIo({
+    ...githubRoot(
+      "acme/tool",
+      [{ name: "LICENSE", type: "symlink" }],
+      false,
+      "release/2026",
+    ),
+    "repos/acme/tool/contents/LICENSE?ref=release%2F2026": { type: "file" },
+    "repos/acme/tool/license": { path: "LICENSE", license: { spdx_id: "MIT" } },
+  });
+  const r = await check({ repo: "acme/tool" });
+  assertEquals([r.found, r.file, r.spdx], [true, "LICENSE", "MIT"]);
+  assertEquals(fake.calls, [
+    "repos/acme/tool",
+    "repos/acme/tool/git/trees/release%2F2026",
+    "repos/acme/tool/contents/LICENSE?ref=release%2F2026",
+    "repos/acme/tool/license",
+  ]);
+});
+
+Deno.test("on GitHub, an executable licence file (mode 100755) counts", async () => {
+  using _io = fakeIo(
+    githubRoot("acme/tool", [{ name: "LICENSE", type: "executable" }]),
+  );
+  const r = await check({ repo: "acme/tool" });
+  assertEquals([r.found, r.file], [true, "LICENSE"]);
+});
+
+Deno.test("#10: a local link that cannot be followed is skipped, and a real licence file still answers", async () => {
+  using _io = fakeIo();
+  for (
+    const [why, target] of [
+      ["a loop", "LICENSE"],
+      ["a path through a file", "COPYING/LICENSE.txt"],
+      ["a folder it may not read", "locked/LICENSE.txt"],
+    ]
+  ) {
+    await withRepo(["COPYING", "locked/LICENSE.txt"], async (root) => {
+      await Deno.symlink(target, `${root}/LICENSE`);
+      await Deno.chmod(`${root}/locked`, 0o000);
+      try {
+        const r = await check({ path: root });
+        assertEquals([r.found, r.file, r.answer], [
+          true,
+          "COPYING",
+          "Yes: COPYING.",
+        ], why);
+      } finally {
+        await Deno.chmod(`${root}/locked`, 0o755);
+      }
+    });
+  }
+});
+
+Deno.test("#10: a local link to a sibling folder whose name starts with the repository's is outside it", async () => {
+  using _io = fakeIo();
+  await withRepo(["README.md"], async (root) => {
+    const evil = `${root}-evil`;
+    await Deno.mkdir(evil);
+    try {
+      await Deno.writeTextFile(`${evil}/LICENSE`, "text\n");
+      await Deno.symlink(`${evil}/LICENSE`, `${root}/LICENSE`);
+      const r = await check({ path: root });
+      assertEquals([r.found, r.file], [false, null]);
+    } finally {
+      await Deno.remove(evil, { recursive: true });
+    }
+  });
+});
+
+Deno.test("#10: a local link into .git is not a licence file", async () => {
+  using _io = fakeIo();
+  await withRepo(["README.md"], async (root) => {
+    await Deno.writeTextFile(`${root}/.git/LICENSE`, "text\n");
+    await Deno.symlink(".git/LICENSE", `${root}/LICENSE`);
+    const r = await check({ path: root });
+    assertEquals([r.found, r.file], [false, null]);
+  });
+});
+
+Deno.test("every test spec/acceptance.json names is a test of this extension", async () => {
+  const acceptance = JSON.parse(
+    await Deno.readTextFile(
+      new URL("../../spec/acceptance.json", import.meta.url),
+    ),
+  );
+  const named: string[] = JSON.stringify(acceptance).match(
+    /"tests":\[[^\]]*\]/g,
+  )!.flatMap((t) => JSON.parse(`{${t}}`).tests);
+  assert(named.length > 0);
+  const here = await Deno.readTextFile(new URL(import.meta.url)) +
+    await Deno.readTextFile(new URL("./workflows_test.ts", import.meta.url));
+  for (const name of named) {
+    assert(
+      here.includes(`Deno.test(${JSON.stringify(name)}`),
+      `acceptance names a missing test: ${name}`,
+    );
+  }
 });
 
 // ---- The outside reads ----
@@ -716,6 +840,19 @@ Deno.test("io.github is null when GitHub answers 409, as it does for an empty re
     stderr: "gh: Git Repository is empty. (HTTP 409)",
   }));
   assertEquals(await io.github("repos/acme/empty/git/trees/main"), null);
+});
+
+Deno.test("io.github throws on a 403, which is not an empty repository", async () => {
+  using _cmd = fakeCommand(() => ({
+    code: 1,
+    stdout: '{"message":"Resource not accessible","status":"403"}',
+    stderr: "gh: Resource not accessible (HTTP 403)",
+  }));
+  await assertRejects(
+    () => io.github("repos/acme/tool/git/trees/main"),
+    Error,
+    "HTTP 403",
+  );
 });
 
 Deno.test("io.github throws on any other failure, with gh's message", async () => {

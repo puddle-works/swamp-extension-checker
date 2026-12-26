@@ -14,7 +14,7 @@
         "AC2: a named GitHub repository with no licence file is answered with the recipe's empty text",
         "the recipe's answer when there is nothing to show is the agreed spec's whenEmpty",
         "AC4: puddle-works/swamp-for-everything, named, is answered from GitHub",
-        "an empty GitHub repository, whose root GitHub answers 404 for, is a no"
+        "an empty GitHub repository, whose root tree GitHub answers 404 or 409 for, is a no"
       ]
     },
     {

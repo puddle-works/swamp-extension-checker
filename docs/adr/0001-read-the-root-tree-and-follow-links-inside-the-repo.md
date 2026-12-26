@@ -22,10 +22,14 @@ The issue gives no rule for a link that leads out of the repository.
 ## Decision
 
 - **The GitHub check reads the root tree of the default branch** with
-  `repos/{repo}/git/trees/{branch}`, not recursive. The tree has no 1000-entry
-  limit. When GitHub marks it `truncated`, the run logs a warning naming the
-  repository and branch, and answers from what it got. GitHub answers 404 or 409
-  for an empty repository's tree; both mean an empty root.
+  `repos/{repo}/git/trees/{branch}`, not recursive, with the branch name
+  URL-encoded. The tree has no 1000-entry limit. When GitHub marks it
+  `truncated`, the run logs a warning naming the repository and branch. A
+  licence file in the part it listed is still a yes; when there is none, the
+  answer says the listing was cut short rather than "No licence file found.",
+  because the rest of the root was not read. GitHub answers 404 or 409 for an
+  empty repository's tree; both mean an empty root. Any other failure, such as a
+  403, is an error.
 - **We did not ask `repos/{repo}/license` first.** GitHub's licence detection
   can name a file below the root, or none for a file it cannot classify, so it
   cannot decide what is at the root. It is still used for the SPDX name.
@@ -35,9 +39,13 @@ The issue gives no rule for a link that leads out of the repository.
   only when the link leads to a file in the repository. Locally, the check
   resolves the link and keeps it only when it ends at a file under the
   repository's root.
-- **A link to a folder, to nothing, or out of the repository is not followed**
-  and does not count. A file outside the repository is not part of what is
-  published, so it cannot be the repository's licence.
+- **A link to a folder, to nothing, out of the repository or into `.git` is not
+  followed** and does not count. A file outside the repository is not part of
+  what is published, so it cannot be the repository's licence, and `.git` holds
+  git's own files, which GitHub never shows.
+- **A local link that cannot be followed is skipped, not an error.** A loop, a
+  path through a file, or a folder the check may not read means the link does
+  not count; another licence file at the root still answers.
 
 ## Consequences
 
