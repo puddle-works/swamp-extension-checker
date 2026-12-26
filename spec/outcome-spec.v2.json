@@ -86,7 +86,7 @@
   },
   "agreement": {
     "agreedBy": {
-      "name": "Mark Ellens",
+      "name": "the owner",
       "email": ""
     },
     "agreedAt": "2026-11-11T13:29:17.268Z",
@@ -94,7 +94,7 @@
   },
   "participants": [
     {
-      "name": "Mark Ellens",
+      "name": "the owner",
       "email": "",
       "role": "outcome_owner"
     }
